@@ -147,10 +147,10 @@ async function initAudioContext() {
 
 
 bassRange.oninput = () => {
+  const min = Number(bassRange.min);
+  const max = Number(bassRange.max);
   const value = Number(bassRange.value);
-  const percent =
-    ((value - Number(bassRange.min)) /
-    (Number(bassRange.max) - Number(bassRange.min))) * 100;
+  const percent = ((value - min) / (max - min)) * 100;
 
   bassRange.style.background =
     `linear-gradient(to right,#0a84ff ${percent}%,#444 ${percent}%)`;
@@ -158,12 +158,10 @@ bassRange.oninput = () => {
   if (!audioCtx || !bassFilter || !warmthFilter) return;
 
   const now = audioCtx.currentTime;
-
   bassFilter.gain.setTargetAtTime(value, now, 0.06);
-  warmthFilter.gain.setTargetAtTime(
-    Math.max(0, value) * 0.5, now, 0.06
-  );
+  warmthFilter.gain.setTargetAtTime(Math.max(0, value) * 0.4, now, 0.06);
 };
+
 
 function initDB() {
   const request = indexedDB.open(dbName, 2);
