@@ -68,122 +68,112 @@ const darkThemes = [
 let lightModeIndex = 0;
 
  
-        let audioCtx, sourceNode;
-        let bassFilter, warmthFilter;
-        let compressor, limiter, outputGain;
-        
-    function initAudioContext() {
-  if (audioCtx) {
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    return;
+let audioCtx, sourceNode;
+let bassFilter, warmthFilter;
+let compressor, limiter, outputGain;
+
+
+async function initAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    sourceNode = audioCtx.createMediaElementSource(audio);
+
+    // Deep powerful sub-bass
+    bassFilter = audioCtx.createBiquadFilter();
+    bassFilter.type = "lowshelf";
+bassFilter.frequency.value = 90;
+bassFilter.Q.value = 0.7;
+
+    // Extra bass warmth
+    warmthFilter = audioCtx.createBiquadFilter();
+
+warmthFilter.type = "peaking";
+warmthFilter.frequency.value = 55;
+warmthFilter.Q.value = 0.8;
+    warmthFilter.gain.value = 5;
+
+    // Reduce muddy frequencies
+    mudFilter = audioCtx.createBiquadFilter();
+    mudFilter.type = 'peaking';
+    mudFilter.frequency.value = 260;
+    mudFilter.Q.value = 1;
+    mudFilter.gain.value = -2;
+
+    // Vocal enhancement
+    vocalFilter = audioCtx.createBiquadFilter();
+    vocalFilter.type = 'peaking';
+    vocalFilter.frequency.value = 2500;
+    vocalFilter.Q.value = 0.8;
+    vocalFilter.gain.value = 2;
+
+    // High-frequency clarity
+    clarityFilter = audioCtx.createBiquadFilter();
+    clarityFilter.type = 'highshelf';
+    clarityFilter.frequency.value = 8000;
+    clarityFilter.gain.value = 1.5;
+
+    // Loudness compressor
+    compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -24;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.02;
+    compressor.release.value = 0.2;
+
+    // Peak limiter
+    limiter = audioCtx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+
+    // Increased output gain
+    outputGain = audioCtx.createGain();
+    outputGain.gain.value = 1.2;
+
+    // Connect audio processing chain
+    sourceNode
+      .connect(bassFilter)
+      .connect(warmthFilter)
+      .connect(mudFilter)
+      .connect(vocalFilter)
+      .connect(clarityFilter)
+      .connect(compressor)
+      .connect(limiter)
+      .connect(outputGain)
+      .connect(audioCtx.destination);
   }
 
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-  sourceNode = audioCtx.createMediaElementSource(audio);
-
-  // Preamp headroom
-  const preGain = audioCtx.createGain();
-  preGain.gain.value = 0.55;
-
-  // DEEP SUB BASS
-  bassFilter = audioCtx.createBiquadFilter();
-  bassFilter.type = "lowshelf";
-  bassFilter.frequency.value = 42;
-  bassFilter.gain.value = 18;
-
-  // HEAVY BASS PUNCH
-  warmthFilter = audioCtx.createBiquadFilter();
-  warmthFilter.type = "peaking";
-  warmthFilter.frequency.value = 85;
-  warmthFilter.Q.value = 0.75;
-  warmthFilter.gain.value = 10;
-
-  // EXTRA LOW-END BODY
-  const subBass = audioCtx.createBiquadFilter();
-  subBass.type = "peaking";
-  subBass.frequency.value = 55;
-  subBass.Q.value = 1;
-  subBass.gain.value = 5;
-
-  // Clean muddy frequencies
-  mudFilter = audioCtx.createBiquadFilter();
-  mudFilter.type = "peaking";
-  mudFilter.frequency.value = 250;
-  mudFilter.Q.value = 1;
-  mudFilter.gain.value = -4;
-
-  // Vocal presence
-  vocalFilter = audioCtx.createBiquadFilter();
-  vocalFilter.type = "peaking";
-  vocalFilter.frequency.value = 2500;
-  vocalFilter.Q.value = 1;
-  vocalFilter.gain.value = 2;
-
-  // Crisp highs
-  clarityFilter = audioCtx.createBiquadFilter();
-  clarityFilter.type = "highshelf";
-  clarityFilter.frequency.value = 8500;
-  clarityFilter.gain.value = 2;
-
-  // Bass-friendly compression
-  compressor = audioCtx.createDynamicsCompressor();
-  compressor.threshold.value = -24;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 3;
-  compressor.attack.value = 0.025;
-  compressor.release.value = 0.25;
-
-  // Peak protection
-  limiter = audioCtx.createDynamicsCompressor();
-  limiter.threshold.value = -3;
-  limiter.knee.value = 0;
-  limiter.ratio.value = 20;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.15;
-
-  outputGain = audioCtx.createGain();
-  outputGain.gain.value = 1.50;
-
-  // Audio chain
-  sourceNode.connect(preGain);
-  preGain.connect(bassFilter);
-  bassFilter.connect(subBass);
-  subBass.connect(warmthFilter);
-  warmthFilter.connect(mudFilter);
-  mudFilter.connect(vocalFilter);
-  vocalFilter.connect(clarityFilter);
-  clarityFilter.connect(compressor);
-  compressor.connect(limiter);
-  limiter.connect(outputGain);
-  outputGain.connect(audioCtx.destination);
-
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume();
+  if (audioCtx.state === 'suspended') {
+    await audioCtx.resume();
   }
 }
+
+
+bassRange.value = bassRange.max;
+
 bassRange.oninput = () => {
-  if (!audioCtx || !bassFilter || !warmthFilter) return;
-
-  const level = Number(bassRange.value);
-  const now = audioCtx.currentTime;
-
-  bassFilter.gain.setTargetAtTime(level, now, 0.06);
-
-  warmthFilter.gain.setTargetAtTime(
-    Math.max(0, level) * 0.65,
-    now,
-    0.06
-  );
-
   const min = Number(bassRange.min);
   const max = Number(bassRange.max);
-
-  const percent = ((level - min) / (max - min)) * 100;
+  const value = Number(bassRange.value);
+  const percent = ((value - min) / (max - min)) * 100;
 
   bassRange.style.background =
-    `linear-gradient(to right,#0a84ff ${percent}%,#444 ${percent}%)`;
+    `linear-gradient(to right, #0a84ff ${percent}%, #444 ${percent}%)`;
+
+  if (!audioCtx || !bassFilter || !warmthFilter) return;
+
+  const now = audioCtx.currentTime;
+
+  // Extreme bass boost
+  bassFilter.gain.setTargetAtTime(40, now, 0.1);
+  warmthFilter.gain.setTargetAtTime(18, now, 0.1);
 };
+
+bassRange.dispatchEvent(new Event("input"));
+
+
         
 
 function initDB() {
